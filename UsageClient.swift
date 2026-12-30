@@ -120,8 +120,11 @@ enum UsageError: Error {
 ///  2. **Interactive fallback** — if `-p` doesn't contain the bars (a 2.x CLI
 ///     change dropped them from headless output), drive the TUI under a
 ///     pseudo-terminal: launch `claude`, send `/usage`, scrape the rendered
-///     bars, then quit before any conversation turn (so nothing is persisted —
-///     no transcript, and the poll doesn't pollute the usage stats it reads).
+///     bars, then quit before any conversation turn (so the poll doesn't
+///     pollute the usage stats it reads).
+///
+/// The CLI saves a transcript even for a lone `/usage`, so `extraEnv` turns
+/// that off for both sources; otherwise every poll leaves a session behind.
 ///
 /// The interactive view's bars come from a rate-limited usage endpoint, so we
 /// prefer `-p` and treat a rate-limit as a transient back-off, not an error.
@@ -145,11 +148,16 @@ final class UsageClient {
     /// Chrome bridge, no auto-update or non-essential model calls, and kept out
     /// of usage attribution — so a poll is fast and side-effect-free.
     private let claudeArgs = ["--strict-mcp-config", "--no-chrome"]
+    /// Set on every `claude` started here, headless ones too (minus `TERM`).
     private let extraEnv = [
         "TERM": "xterm-256color",
         "DISABLE_AUTOUPDATER": "1",
         "DISABLE_NON_ESSENTIAL_MODEL_CALLS": "1",
         "CLAUDE_CODE_SUPPRESS_SESSION_ATTRIBUTION": "1",
+        // Save no transcript. Not `--no-session-persistence`: that only works
+        // with `-p`, and a CLI too old to know a flag refuses to run, while an
+        // unknown variable is ignored.
+        "CLAUDE_CODE_SKIP_PROMPT_HISTORY": "1",
     ]
 
     // Single-flight state. All access is guarded by `stateLock`.

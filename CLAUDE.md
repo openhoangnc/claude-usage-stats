@@ -110,3 +110,17 @@ Neither "is `claude` installed" nor "is it signed in" is held for long:
 exists to avoid. It runs only after a fetch has failed, or while there's no token to refresh.
 CLIs older than 2.1.41 have no `auth` command; they reject `--json` as an unknown option rather
 than taking `auth status` as a prompt, and the check reads that as "can't say".
+
+## Usage checks must not save sessions (2026-12-30)
+
+The CLI saves a transcript for every run, even a lone `/usage` that never reaches a model. Checking
+every 5 minutes left up to 288 a day, which the Claude desktop app listed as "Untitled" sessions
+under a project called "T" (the temp folder the checks run in). `extraEnv` in `UsageClient.swift`
+sets `CLAUDE_CODE_SKIP_PROMPT_HISTORY=1`, which covers both the headless call and the interactive
+fallback.
+
+- Don't swap it for `--no-session-persistence`: that only works with `-p`, and a CLI too old to
+  know a flag refuses to run, while it ignores an unknown variable.
+- To check, compare `~/.claude/projects/*-T/*.jsonl` before and after `ClaudeUsageStats --selftest`.
+  Run it from a plain terminal: inside a Claude Code session the CLI doesn't save a nested
+  interactive session, so the fallback looks fixed when it isn't.
